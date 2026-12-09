@@ -4,6 +4,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\ProductController;
 
 /*
 |--------------------------------------------------------------------------
@@ -44,16 +45,12 @@ Route::prefix('admin')
                     ->name('categories.')
                     ->controller(CategoryController::class)
                     ->group(function () {
-
-                        // Trash
                         Route::get('/trash', 'trash')
                             ->name('trash');
 
-                        // Restore
                         Route::patch('/{id}/restore', 'restore')
                             ->name('restore');
 
-                        // Remove category image
                         Route::delete('/{category}/image', 'removeImage')
                             ->name('remove-image');
                     });
@@ -61,5 +58,33 @@ Route::prefix('admin')
                 // Category CRUD
                 Route::apiResource('categories', CategoryController::class)
                     ->names('categories');
+
+                // Product Management
+                Route::prefix('products')
+                    ->name('products.')
+                    ->controller(ProductController::class)
+                    ->group(function () {
+                        Route::get('/trash', 'trash')
+                            ->name('trash');
+
+                        Route::patch('/{id}/restore', 'restore')
+                            ->name('restore');
+
+                        Route::delete('/{id}/force', 'forceDestroy')
+                            ->name('force-destroy');
+
+                        Route::post('/{product}/images', 'uploadImages')
+                            ->name('upload-images');
+
+                        Route::patch('/{product}/images/{imageId}/primary', 'setPrimaryImage')
+                            ->name('set-primary-image');
+
+                        Route::delete('/{product}/images/{imageId}', 'removeImage')
+                            ->name('remove-image');
+                    });
+
+                // Product CRUD
+                Route::apiResource('products', ProductController::class)
+                    ->names('products');
             });
     });

@@ -3,11 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\CategoryRequest;
 use App\Models\Category;
+use App\Services\CustomIdGenerator;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class CategoryController extends Controller
 {
@@ -26,27 +27,11 @@ class CategoryController extends Controller
     }
 
     // Create a main category or subcategory
-
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'parent_id' => [
-                'nullable',
-                'uuid',
-                'exists:categories,id',
-            ],
-            'name' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'image' => [
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:5120',
-            ],
-            'is_active' => ['sometimes', 'boolean'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-        ]);
+    public function store(
+        CategoryRequest $request,
+        CustomIdGenerator $idGenerator
+    ) {
+        $validated = $request->validated();
 
         // Check parent category
         if (!empty($validated['parent_id'])) {
@@ -58,7 +43,10 @@ class CategoryController extends Controller
         }
 
         // Generate a unique slug
-        $baseSlug = Str::slug($validated['slug'] ?? $validated['name']);
+        $baseSlug = Str::slug(
+            $validated['slug'] ?? $validated['name']
+        );
+
         $slug = $baseSlug;
         $counter = 1;
 
@@ -68,12 +56,19 @@ class CategoryController extends Controller
 
         $validated['slug'] = $slug;
 
-        // Upload image before creating category
+        // Generate custom category code
+        $validated['category_code'] = $idGenerator->generate(
+            'category',
+            'CAT'
+        );
+
+        // Upload category image
         if ($request->hasFile('image')) {
             $validated['image'] = $request->file('image')
                 ->store('categories', 'public');
         }
 
+        // Create category
         $category = Category::create($validated);
 
         return response()->json([
@@ -81,7 +76,6 @@ class CategoryController extends Controller
             'data' => $category,
         ], 201);
     }
-
 
     // View one active category
     public function show(Category $category)
@@ -99,34 +93,11 @@ class CategoryController extends Controller
     }
 
     // Update an active category
-    public function update(Request $request, Category $category)
-    {
-        $validated = $request->validate([
-            'parent_id' => [
-                'sometimes',
-                'nullable',
-                'uuid',
-                'exists:categories,id',
-            ],
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'slug' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('categories', 'slug')->ignore($category->id),
-            ],
-            'description' => ['sometimes', 'nullable', 'string'],
-            'image' => [
-                'sometimes',
-                'nullable',
-                'image',
-                'mimes:jpg,jpeg,png,webp',
-                'max:5120',
-            ],
-            'is_active' => ['sometimes', 'boolean'],
-            'sort_order' => ['sometimes', 'integer', 'min:0'],
-        ]);
+    public function update(
+        CategoryRequest $request,
+        Category $category
+    ) {
+        $validated = $request->validated();
 
         // Validate the new parent and prevent circular hierarchy
         if (array_key_exists('parent_id', $validated)) {
@@ -141,6 +112,7 @@ class CategoryController extends Controller
                     ], 422);
                 }
 
+                // Check parent hierarchy
                 $currentParent = $parent;
 
                 while ($currentParent) {
@@ -155,9 +127,8 @@ class CategoryController extends Controller
             }
         }
 
-
+        // Replace category image if a new image is uploaded
         if ($request->hasFile('image')) {
-
             // Upload the new image first
             $newImage = $request->file('image')
                 ->store('categories', 'public');
@@ -169,6 +140,8 @@ class CategoryController extends Controller
 
             $validated['image'] = $newImage;
         }
+
+        // Update category
         $category->update($validated);
 
         return response()->json([
@@ -237,6 +210,7 @@ class CategoryController extends Controller
         ]);
     }
 
+    // Remove category image
     public function removeImage(Category $category)
     {
         if (!$category->image) {

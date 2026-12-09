@@ -3,13 +3,18 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
+    use HasUuids, SoftDeletes;
+
     protected $fillable = [
         'category_id',
+        'product_code',
         'name',
         'slug',
         'sku',
@@ -27,18 +32,16 @@ class Product extends Model
         ];
     }
 
+    // Product belongs to a subcategory
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
     }
 
+    // Product can have multiple images
     public function images(): HasMany
     {
-        return $this->hasMany(ProductImage::class);
-    }
-
-    public function inquiries(): HasMany
-    {
-        return $this->hasMany(Inquiry::class);
+        return $this->hasMany(ProductImage::class)
+            ->orderBy('sort_order');
     }
 }
